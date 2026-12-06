@@ -1,40 +1,34 @@
-﻿#if ANDROID
-using MauiBudgetApp.Platforms.Android;
-#endif
-//#if IOS
-//using MauiBudgetApp.Platforms.iOS;
-//#endif
-
+﻿using BudgetApp.Shared.Services;
+using MauiBudgetApp.Data;
+using MauiBudgetApp.Services;
 using Microsoft.Extensions.Logging;
 
 namespace MauiBudgetApp;
 
 public static class MauiProgram
 {
-	public static MauiApp CreateMauiApp()
-	{
-		var builder = MauiApp.CreateBuilder();
-		builder
-			.UseMauiApp<App>()
-            .ConfigureMauiHandlers(handlers => {
-#if ANDROID
-                handlers.AddHandler<CustomViewCell, CustomViewCellHandler>();
-#endif
-
-//#if IOS
-//				handlers.AddHandler<CustomViewCell, CustomViewCellHandler>();
-//#endif
-			})
+    public static MauiApp CreateMauiApp()
+    {
+        var builder = MauiApp.CreateBuilder();
+        builder
+            .UseMauiApp<App>()
             .ConfigureFonts(fonts =>
-			{
-				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
-			});
+            {
+                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+                fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+            });
+
+        builder.Services.AddMauiBlazorWebView();
 
 #if DEBUG
-		builder.Logging.AddDebug();
+        builder.Services.AddBlazorWebViewDeveloperTools();
+        builder.Logging.AddDebug();
 #endif
 
-		return builder.Build();
-	}
+        builder.Services.AddSingleton<IPayItemRepository, SqlitePayItemRepository>();
+        builder.Services.AddSingleton<ISettingsService, MauiSettingsService>();
+        builder.Services.AddSingleton<PayItemService>();
+
+        return builder.Build();
+    }
 }

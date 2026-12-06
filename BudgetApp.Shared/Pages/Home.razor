@@ -1,0 +1,251 @@
+@page "/"
+@inject PayItemService PayItemService
+@inject NavigationManager Navigation
+
+<header class="top-bar">
+    <div class="top-bar-left">
+        <h1 class="top-bar-title">Budget App</h1>
+    </div>
+    <div class="top-bar-actions">
+        <button class="icon-btn" title="Settings" aria-label="Settings" @onclick='() => Navigation.NavigateTo("settings")'>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z" />
+            </svg>
+        </button>
+        <button class="icon-btn" title="Add Item" aria-label="Add Item" @onclick="OpenAddSheet">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+            </svg>
+        </button>
+    </div>
+</header>
+
+<div class="page-content">
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="alert-banner error">@_errorMessage</div>
+    }
+
+    @if (_isLoading)
+    {
+        <div class="dashboard-card empty-state">
+            <p>Loading your budget...</p>
+        </div>
+    }
+    else if (_incomeItems.Count == 0 && _expenseItems.Count == 0)
+    {
+        <div class="dashboard-card empty-state">
+            <p>You have not added any items yet</p>
+            <button class="btn-primary" @onclick="OpenAddSheet">Add Income / Expense</button>
+        </div>
+    }
+    else
+    {
+        <div class="dashboard-card">
+            @if (_incomeItems.Count > 0 && _expenseItems.Count == 0)
+            {
+                <p class="dashboard-summary">It appears you have no expenses.</p>
+                <div class="progress-track">
+                    <div class="progress-fill" style="width: 100%;"></div>
+                </div>
+                <p class="dashboard-footer">You have <strong>£@_incomeTotal.ToString("N2")</strong> left of your budget.</p>
+            }
+            else if (_expenseItems.Count > 0 && _incomeItems.Count == 0)
+            {
+                <p class="dashboard-summary">It appears you have no income, but you are using <strong>£@_expenseTotal.ToString("N2")</strong></p>
+                <div class="progress-track">
+                    <div class="progress-fill over-budget" style="width: 100%;"></div>
+                </div>
+                <p class="dashboard-footer">Apparently you are <strong>£@_expenseTotal.ToString("N2")</strong> out of budget.</p>
+            }
+            else
+            {
+                var moneyLeft = _incomeTotal - _expenseTotal;
+                var isOverBudget = _expenseTotal > _incomeTotal;
+                var progressPercent = _incomeTotal > 0
+                    ? Math.Clamp((double)(1m - (_expenseTotal / _incomeTotal)) * 100.0, 0.0, 100.0)
+                    : 0.0;
+
+                @if (isOverBudget)
+                {
+                    <p class="dashboard-summary">
+                        Based on your income and expenses you are using <strong>£@((moneyLeft * -1).ToString("N2"))</strong> over your budget of £@_incomeTotal.ToString("N2").
+                    </p>
+                }
+                else
+                {
+                    <p class="dashboard-summary">
+                        Based on your income and expenses you are using <strong>£@_expenseTotal.ToString("N2")</strong> of your budget.
+                    </p>
+                }
+
+                <p class="dashboard-ratio">£@_expenseTotal.ToString("N2") / £@_incomeTotal.ToString("N2")</p>
+
+                <div class="progress-track" role="progressbar" aria-valuenow="@((int)progressPercent)" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-fill @(isOverBudget ? "over-budget" : "")" style="width: @(isOverBudget ? "100" : progressPercent.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))%;"></div>
+                </div>
+
+                <p class="dashboard-footer">
+                    You have <strong>@(moneyLeft < 0 ? $"-£{Math.Abs(moneyLeft):N2}" : $"£{moneyLeft:N2}")</strong> left of your budget.
+                </p>
+            }
+        </div>
+    }
+
+    <!-- Income Section -->
+    <section class="section-block">
+        <div class="section-header">
+            <span class="section-title">Income</span>
+            @if (_incomeItems.Count > 0)
+            {
+                <div class="section-totals">
+                    <span class="section-total">£@_incomeTotal.ToString("N2")</span>
+                </div>
+            }
+        </div>
+
+        @if (_incomeItems.Count > 0)
+        {
+            <ul class="item-list">
+                @foreach (var item in _incomeItems)
+                {
+                    <li class="item-row" @onclick='() => Navigation.NavigateTo($"item/{item.ID}")'>
+                        <span class="item-name">@item.Name</span>
+                        <div class="item-meta">
+                            <span class="item-amount">@item.AmountText</span>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+        else if (!_isLoading)
+        {
+            <p class="empty-list-hint">No income items yet.</p>
+        }
+    </section>
+
+    <!-- Expense Section -->
+    <section class="section-block">
+        <div class="section-header">
+            <span class="section-title">Expense</span>
+            @if (_expenseItems.Count > 0)
+            {
+                <div class="section-totals">
+                    @if (_leftToPay > 0 && _leftToPay != _expenseTotal)
+                    {
+                        <span class="section-sub-total">Left to pay £@_leftToPay.ToString("N2") /</span>
+                    }
+                    <span class="section-total">£@_expenseTotal.ToString("N2")</span>
+                </div>
+            }
+        </div>
+
+        @if (_expenseItems.Count > 0)
+        {
+            <ul class="item-list">
+                @foreach (var item in _expenseItems)
+                {
+                    <li class="item-row" @onclick='() => Navigation.NavigateTo($"item/{item.ID}")'>
+                        <span class="item-name">@item.Name</span>
+                        <div class="item-meta">
+                            <button type="button"
+                                    class="paid-badge @(item.IsPaid ? "" : "unpaid")"
+                                    title="@(item.IsPaid ? "Marked as paid" : "Mark as paid")"
+                                    aria-label="@(item.IsPaid ? $"Unmark {item.Name} as paid" : $"Mark {item.Name} as paid")"
+                                    @onclick="() => TogglePaidAsync(item)"
+                                    @onclick:stopPropagation="true">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+                                </svg>
+                            </button>
+                            <span class="item-amount">@item.AmountText</span>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+        else if (!_isLoading)
+        {
+            <p class="empty-list-hint">No expense items yet.</p>
+        }
+    </section>
+</div>
+
+@if (_showAddSheet)
+{
+    <div class="modal-backdrop" @onclick="CloseAddSheet">
+        <div class="modal-sheet" @onclick:stopPropagation="true">
+            <h2 class="modal-title">What would you like to add?</h2>
+            <div class="modal-actions">
+                <button class="btn-primary" @onclick='() => AddItem("income")'>Income</button>
+                <button class="btn-primary" @onclick='() => AddItem("expense")'>Expense</button>
+                <button class="btn-secondary" @onclick="CloseAddSheet">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<PayItem> _incomeItems = new();
+    private List<PayItem> _expenseItems = new();
+    private decimal _incomeTotal;
+    private decimal _expenseTotal;
+    private decimal _leftToPay;
+    private bool _isLoading = true;
+    private bool _showAddSheet;
+    private string? _errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        try
+        {
+            _errorMessage = null;
+            _expenseItems = await PayItemService.GetExpenseItemsAsync();
+            _incomeItems = await PayItemService.GetIncomeItemsAsync();
+
+            var didReset = await PayItemService.CheckAndResetPaidExpensesAsync(_expenseItems);
+            if (didReset)
+            {
+                _expenseItems = await PayItemService.GetExpenseItemsAsync();
+            }
+
+            RecalculateTotals();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Could not load budget data: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void RecalculateTotals()
+    {
+        _incomeTotal = PayItemService.GetTotalFor(_incomeItems);
+        _expenseTotal = PayItemService.GetTotalFor(_expenseItems);
+        _leftToPay = PayItemService.GetLeftToPay(_expenseItems);
+    }
+
+    private async Task TogglePaidAsync(PayItem item)
+    {
+        item.IsPaid = !item.IsPaid;
+        await PayItemService.SaveItemAsync(item);
+        RecalculateTotals();
+    }
+
+    private void OpenAddSheet() => _showAddSheet = true;
+    private void CloseAddSheet() => _showAddSheet = false;
+
+    private void AddItem(string type)
+    {
+        _showAddSheet = false;
+        Navigation.NavigateTo($"item/new/{type}");
+    }
+}

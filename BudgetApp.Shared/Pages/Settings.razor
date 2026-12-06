@@ -1,0 +1,138 @@
+@page "/settings"
+@inject ISettingsService SettingsService
+@inject NavigationManager Navigation
+
+<header class="top-bar">
+    <div class="top-bar-left">
+        <button class="icon-btn" title="Back" aria-label="Back" @onclick="GoBack">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+            </svg>
+        </button>
+        <h1 class="top-bar-title">Settings</h1>
+    </div>
+    <div class="top-bar-actions">
+        <button class="icon-btn" title="Save Settings" aria-label="Save Settings" @onclick="SaveAsync">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z" />
+            </svg>
+        </button>
+    </div>
+</header>
+
+<div class="page-content">
+    @if (!string.IsNullOrEmpty(_statusMessage))
+    {
+        <div class="alert-banner @(_isError ? "error" : "success")">@_statusMessage</div>
+    }
+
+    <div class="form-card">
+        <div class="settings-row">
+            <label class="settings-row-label" for="day-of-month">Reset 'Paid' on day of the month</label>
+            <input id="day-of-month"
+                   class="form-input settings-day-input"
+                   type="number"
+                   inputmode="numeric"
+                   min="1"
+                   max="31"
+                   @bind="_dayOfMonth" />
+        </div>
+
+        <div class="settings-row">
+            <span class="settings-row-label">Date of next reset</span>
+            <span class="settings-date-value">@_nextResetDate.ToString("dd/MM/yyyy")</span>
+        </div>
+    </div>
+
+    <div class="settings-footer">
+        <button type="button" class="btn-danger" @onclick="() => _clearStep = 1">Clear Settings</button>
+    </div>
+</div>
+
+@if (_clearStep == 1)
+{
+    <div class="modal-backdrop" @onclick="() => _clearStep = 0">
+        <div class="modal-sheet" @onclick:stopPropagation="true">
+            <h2 class="modal-title">Warning!</h2>
+            <p class="modal-message">Settings will be cleared. Are you sure?</p>
+            <div class="modal-actions-row">
+                <button class="btn-secondary" @onclick="() => _clearStep = 0">No</button>
+                <button class="btn-danger" @onclick="() => _clearStep = 2">Yes</button>
+            </div>
+        </div>
+    </div>
+}
+else if (_clearStep == 2)
+{
+    <div class="modal-backdrop" @onclick="() => _clearStep = 0">
+        <div class="modal-sheet" @onclick:stopPropagation="true">
+            <h2 class="modal-title">Please confirm</h2>
+            <p class="modal-message">Are you sure you want to clear all settings?</p>
+            <div class="modal-actions-row">
+                <button class="btn-secondary" @onclick="() => _clearStep = 0">No</button>
+                <button class="btn-danger" @onclick="ConfirmClearSettingsAsync">Yes, Clear settings</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private int _dayOfMonth = DateTime.Today.Day;
+    private DateTime _nextResetDate = DateTime.Today;
+    private int _clearStep;
+    private string? _statusMessage;
+    private bool _isError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _nextResetDate = await SettingsService.GetPayDayAsync(DateTime.Today);
+        _dayOfMonth = _nextResetDate.Day;
+    }
+
+    private async Task SaveAsync()
+    {
+        _isError = false;
+        _statusMessage = null;
+
+        if (_dayOfMonth > 31)
+        {
+            var today = DateTime.Today;
+            var lastDay = new DateTime(today.Year, today.Month, DateTime.DaysInMonth(today.Year, today.Month));
+            _dayOfMonth = lastDay.Day;
+            _nextResetDate = lastDay;
+            await SettingsService.SetPayDayAsync(lastDay);
+            await SettingsService.SetClearedPaidAsync(false);
+            _isError = true;
+            _statusMessage = "Day cannot be bigger than 31. Set to the last day of this month.";
+            return;
+        }
+
+        if (_dayOfMonth < 1)
+        {
+            _dayOfMonth = 1;
+            _nextResetDate = PayItemService.ComputeNextResetDate(1, DateTime.Today);
+            await SettingsService.SetPayDayAsync(_nextResetDate);
+            await SettingsService.SetClearedPaidAsync(false);
+            _isError = true;
+            _statusMessage = "Day cannot be smaller than 1. Set to day 1.";
+            return;
+        }
+
+        _nextResetDate = PayItemService.ComputeNextResetDate(_dayOfMonth, DateTime.Today);
+        await SettingsService.SetPayDayAsync(_nextResetDate);
+        await SettingsService.SetClearedPaidAsync(false);
+        _statusMessage = $"'Paid' reset day updated. Next reset: {_nextResetDate:dd/MM/yyyy}.";
+    }
+
+    private async Task ConfirmClearSettingsAsync()
+    {
+        _clearStep = 0;
+        await SettingsService.ClearSettingsAsync();
+        _nextResetDate = DateTime.Today;
+        _dayOfMonth = DateTime.Today.Day;
+        _isError = false;
+        _statusMessage = "Settings have been cleared.";
+    }
+
+    private void GoBack() => Navigation.NavigateTo("");
+}

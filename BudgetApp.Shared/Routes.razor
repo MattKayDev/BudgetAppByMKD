@@ -1,0 +1,16 @@
+<Router AppAssembly="typeof(Routes).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="typeof(MainLayout)">
+            <div class="page-content">
+                <div class="dashboard-card empty-state">
+                    <p>Sorry, that page could not be found.</p>
+                    <a href="" class="btn-primary">Back to Budget App</a>
+                </div>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

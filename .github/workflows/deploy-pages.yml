@@ -1,0 +1,90 @@
+name: Deploy PWA to GitHub Pages
+
+on:
+  push:
+    branches: ["master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish Blazor WebAssembly PWA
+        run: dotnet publish BudgetApp.Web/BudgetApp.Web.csproj -c Release -o release
+
+      - name: Configure GitHub Pages base href and service worker hashes
+        run: |
+          python3 - <<'EOF'
+          import base64, hashlib, json, os
+
+          wwwroot = "release/wwwroot"
+          index_path = os.path.join(wwwroot, "index.html")
+
+          with open(index_path, "r", encoding="utf-8") as f:
+              html = f.read()
+
+          html = html.replace('<base href="/" />', '<base href="/BudgetAppByMKD/" />')
+
+          with open(index_path, "w", encoding="utf-8") as f:
+              f.write(html)
+
+          # Recompute SRI hash for index.html and update service-worker-assets.js
+          digest = hashlib.sha256(html.encode("utf-8")).digest()
+          new_hash = "sha256-" + base64.b64encode(digest).decode("ascii")
+
+          sw_assets_path = os.path.join(wwwroot, "service-worker-assets.js")
+          if os.path.exists(sw_assets_path):
+              with open(sw_assets_path, "r", encoding="utf-8") as f:
+                  sw_text = f.read().strip()
+
+              prefix = "self.assetsManifest = "
+              if sw_text.startswith(prefix):
+                  body = sw_text[len(prefix):].rstrip(";")
+                  manifest = json.loads(body)
+                  for asset in manifest.get("assets", []):
+                      if asset.get("url") == "index.html":
+                          asset["hash"] = new_hash
+                  with open(sw_assets_path, "w", encoding="utf-8") as f:
+                      f.write(prefix + json.dumps(manifest, indent=2) + ";\n")
+
+          # Remove precompressed files for modified files so hashes stay consistent
+          for name in ("index.html.br", "index.html.gz", "service-worker-assets.js.br", "service-worker-assets.js.gz"):
+              p = os.path.join(wwwroot, name)
+              if os.path.exists(p):
+                  os.remove(p)
+
+          # Prevent Jekyll from ignoring _framework and _content directories
+          open(os.path.join(wwwroot, ".nojekyll"), "w").close()
+          EOF
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: release/wwwroot
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

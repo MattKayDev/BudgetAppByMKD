@@ -1,17 +1,14 @@
-﻿using MauiBudgetApp.Views;
-
-namespace MauiBudgetApp;
+﻿namespace MauiBudgetApp;
 
 public partial class App : Application
 {
-	public App()
-	{
-		InitializeComponent();
+    public App()
+    {
+        InitializeComponent();
+    }
 
-		MainPage = new NavigationPage(new PayItemListPage())
-		{
-			BarTextColor = Color.FromRgb(255,255,255),
-			BarBackgroundColor = Color.FromArgb("#3366ff")
-		};
-	}
+    protected override Window CreateWindow(IActivationState? activationState)
+    {
+        return new Window(new MainPage()) { Title = "Budget App By MKD" };
+    }
 }

@@ -1,0 +1,171 @@
+@page "/item/new/{ItemType}"
+@page "/item/{Id:int}"
+@inject PayItemService PayItemService
+@inject NavigationManager Navigation
+
+<header class="top-bar">
+    <div class="top-bar-left">
+        <button class="icon-btn" title="Back" aria-label="Back" @onclick="GoBack">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+            </svg>
+        </button>
+        <h1 class="top-bar-title">@PageTitle</h1>
+    </div>
+    <div class="top-bar-actions">
+        <button class="icon-btn" title="Save" aria-label="Save" @onclick="SaveAsync">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10v4z" />
+            </svg>
+        </button>
+    </div>
+</header>
+
+<div class="page-content">
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="alert-banner error">@_errorMessage</div>
+    }
+
+    <div class="form-card">
+        <div class="form-group">
+            <label class="form-label" for="item-name">Name</label>
+            <input id="item-name"
+                   class="form-input"
+                   type="text"
+                   placeholder="@(_item.IsIncome ? "e.g. Salary" : "e.g. Rent, Electricity")"
+                   @bind="_item.Name"
+                   @bind:event="oninput" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="item-amount">Amount</label>
+            <div class="input-prefix-wrap">
+                <span class="input-prefix">£</span>
+                <input id="item-amount"
+                       class="form-input"
+                       type="number"
+                       inputmode="decimal"
+                       step="0.01"
+                       min="0"
+                       placeholder="0.00"
+                       @bind="_item.Amount" />
+            </div>
+        </div>
+
+        @if (_item.IsExpense)
+        {
+            <div class="toggle-row">
+                <label class="toggle-label" for="item-paid">Has it been paid yet?</label>
+                <label class="switch">
+                    <input id="item-paid" type="checkbox" @bind="_item.IsPaid" />
+                    <span class="slider"></span>
+                </label>
+            </div>
+        }
+
+        @if (_isExisting)
+        {
+            <div class="delete-row">
+                <span class="delete-label">Delete item?</span>
+                <button type="button" class="btn-delete-icon" title="Delete item" aria-label="Delete item" @onclick="() => _showDeleteConfirm = true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+                    </svg>
+                </button>
+            </div>
+        }
+    </div>
+
+    <p class="info-note">Info: Clicking the back button discards unsaved changes.</p>
+</div>
+
+@if (_showDeleteConfirm)
+{
+    <div class="modal-backdrop" @onclick="() => _showDeleteConfirm = false">
+        <div class="modal-sheet" @onclick:stopPropagation="true">
+            <h2 class="modal-title">Are you sure?</h2>
+            <p class="modal-message">Are you sure you want to delete <strong>@_item.Name</strong>?</p>
+            <div class="modal-actions-row">
+                <button class="btn-secondary" @onclick="() => _showDeleteConfirm = false">No</button>
+                <button class="btn-danger" @onclick="ConfirmDeleteAsync">Yes, Delete</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    [Parameter] public string? ItemType { get; set; }
+
+    private PayItem _item = new(isExpense: true);
+    private bool _isExisting;
+    private bool _showDeleteConfirm;
+    private string? _errorMessage;
+
+    private string PageTitle => !string.IsNullOrWhiteSpace(_item.Name)
+        ? _item.Name
+        : (_item.IsIncome ? "New Income" : "New Expense");
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _errorMessage = null;
+
+        if (Id.HasValue)
+        {
+            var existing = await PayItemService.GetItemAsync(Id.Value);
+            if (existing is not null)
+            {
+                _item = new PayItem
+                {
+                    ID = existing.ID,
+                    Name = existing.Name,
+                    Amount = existing.Amount,
+                    IsIncome = existing.IsIncome,
+                    IsExpense = existing.IsExpense,
+                    IsPaid = existing.IsPaid,
+                    IsVisible = existing.IsVisible
+                };
+                _isExisting = true;
+            }
+            else
+            {
+                Navigation.NavigateTo("");
+            }
+        }
+        else
+        {
+            var isExpense = !string.Equals(ItemType, "income", StringComparison.OrdinalIgnoreCase);
+            _item = new PayItem(isExpense);
+            _isExisting = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_item.Name))
+        {
+            _errorMessage = "Please enter a name for this item.";
+            return;
+        }
+
+        if (_item.Amount < 0)
+        {
+            _errorMessage = "Amount cannot be negative.";
+            return;
+        }
+
+        _item.Name = _item.Name.Trim();
+        await PayItemService.SaveItemAsync(_item);
+        Navigation.NavigateTo("");
+    }
+
+    private async Task ConfirmDeleteAsync()
+    {
+        _showDeleteConfirm = false;
+        await PayItemService.DeleteItemAsync(_item);
+        Navigation.NavigateTo("");
+    }
+
+    private void GoBack() => Navigation.NavigateTo("");
+}

@@ -1,5 +1,6 @@
 @page "/"
 @inject PayItemService PayItemService
+@inject ISettingsService SettingsService
 @inject NavigationManager Navigation
 
 <header class="top-bar">
@@ -7,6 +8,11 @@
         <h1 class="top-bar-title">Budget App</h1>
     </div>
     <div class="top-bar-actions">
+        <button class="icon-btn" title="Monthly History" aria-label="Monthly History" @onclick='() => Navigation.NavigateTo("history")'>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z" />
+            </svg>
+        </button>
         <button class="icon-btn" title="Settings" aria-label="Settings" @onclick='() => Navigation.NavigateTo("settings")'>
             <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z" />
@@ -24,6 +30,11 @@
     @if (!string.IsNullOrEmpty(_errorMessage))
     {
         <div class="alert-banner error">@_errorMessage</div>
+    }
+
+    @if (!string.IsNullOrEmpty(_infoMessage))
+    {
+        <div class="alert-banner success">@_infoMessage</div>
     }
 
     @if (_isLoading)
@@ -48,15 +59,15 @@
                 <div class="progress-track">
                     <div class="progress-fill" style="width: 100%;"></div>
                 </div>
-                <p class="dashboard-footer">You have <strong>£@_incomeTotal.ToString("N2")</strong> left of your budget.</p>
+                <p class="dashboard-footer">You have <strong>@Fmt(_incomeTotal)</strong> left of your budget.</p>
             }
             else if (_expenseItems.Count > 0 && _incomeItems.Count == 0)
             {
-                <p class="dashboard-summary">It appears you have no income, but you are using <strong>£@_expenseTotal.ToString("N2")</strong></p>
+                <p class="dashboard-summary">It appears you have no income, but you are using <strong>@Fmt(_expenseTotal)</strong></p>
                 <div class="progress-track">
                     <div class="progress-fill over-budget" style="width: 100%;"></div>
                 </div>
-                <p class="dashboard-footer">Apparently you are <strong>£@_expenseTotal.ToString("N2")</strong> out of budget.</p>
+                <p class="dashboard-footer">Apparently you are <strong>@Fmt(_expenseTotal)</strong> out of budget.</p>
             }
             else
             {
@@ -69,24 +80,24 @@
                 @if (isOverBudget)
                 {
                     <p class="dashboard-summary">
-                        Based on your income and expenses you are using <strong>£@((moneyLeft * -1).ToString("N2"))</strong> over your budget of £@_incomeTotal.ToString("N2").
+                        Based on your income and expenses you are using <strong>@Fmt(moneyLeft * -1)</strong> over your budget of @Fmt(_incomeTotal).
                     </p>
                 }
                 else
                 {
                     <p class="dashboard-summary">
-                        Based on your income and expenses you are using <strong>£@_expenseTotal.ToString("N2")</strong> of your budget.
+                        Based on your income and expenses you are using <strong>@Fmt(_expenseTotal)</strong> of your budget.
                     </p>
                 }
 
-                <p class="dashboard-ratio">£@_expenseTotal.ToString("N2") / £@_incomeTotal.ToString("N2")</p>
+                <p class="dashboard-ratio">@Fmt(_expenseTotal) / @Fmt(_incomeTotal)</p>
 
                 <div class="progress-track" role="progressbar" aria-valuenow="@((int)progressPercent)" aria-valuemin="0" aria-valuemax="100">
                     <div class="progress-fill @(isOverBudget ? "over-budget" : "")" style="width: @(isOverBudget ? "100" : progressPercent.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))%;"></div>
                 </div>
 
                 <p class="dashboard-footer">
-                    You have <strong>@(moneyLeft < 0 ? $"-£{Math.Abs(moneyLeft):N2}" : $"£{moneyLeft:N2}")</strong> left of your budget.
+                    You have <strong>@Fmt(moneyLeft)</strong> left of your budget.
                 </p>
             }
         </div>
@@ -99,7 +110,7 @@
             @if (_incomeItems.Count > 0)
             {
                 <div class="section-totals">
-                    <span class="section-total">£@_incomeTotal.ToString("N2")</span>
+                    <span class="section-total">@Fmt(_incomeTotal)</span>
                 </div>
             }
         </div>
@@ -110,9 +121,17 @@
                 @foreach (var item in _incomeItems)
                 {
                     <li class="item-row" @onclick='() => Navigation.NavigateTo($"item/{item.ID}")'>
-                        <span class="item-name">@item.Name</span>
+                        <div class="item-info">
+                            <span class="item-name">@item.Name</span>
+                            @if (!string.IsNullOrWhiteSpace(item.Category) && item.Category != "General")
+                            {
+                                <div class="item-badges">
+                                    <span class="badge">@item.Category</span>
+                                </div>
+                            }
+                        </div>
                         <div class="item-meta">
-                            <span class="item-amount">@item.AmountText</span>
+                            <span class="item-amount">@item.FormatAmount(_currency)</span>
                         </div>
                     </li>
                 }
@@ -127,26 +146,78 @@
     <!-- Expense Section -->
     <section class="section-block">
         <div class="section-header">
-            <span class="section-title">Expense</span>
+            <div class="section-title-group">
+                <span class="section-title">Expense</span>
+                @if (_expenseItems.Any(i => i.IsPaid))
+                {
+                    <button type="button" class="section-action-pill" @onclick="() => _showResetPaidConfirm = true">Reset paid</button>
+                }
+            </div>
             @if (_expenseItems.Count > 0)
             {
                 <div class="section-totals">
                     @if (_leftToPay > 0 && _leftToPay != _expenseTotal)
                     {
-                        <span class="section-sub-total">Left to pay £@_leftToPay.ToString("N2") /</span>
+                        <span class="section-sub-total">Left to pay @Fmt(_leftToPay) /</span>
                     }
-                    <span class="section-total">£@_expenseTotal.ToString("N2")</span>
+                    <span class="section-total">@Fmt(_expenseTotal)</span>
                 </div>
             }
         </div>
 
+        @if (_expenseItems.Count > 1)
+        {
+            <div class="list-controls">
+                <select class="control-select" aria-label="Filter by category" @bind="_selectedCategory">
+                    <option value="All">All categories</option>
+                    @foreach (var cat in AvailableExpenseCategories)
+                    {
+                        <option value="@cat">@cat</option>
+                    }
+                </select>
+
+                <select class="control-select" aria-label="Sort expenses" @bind="_selectedSort">
+                    <option value="@ExpenseSortOption.UnpaidFirst">Sort: Unpaid first</option>
+                    <option value="@ExpenseSortOption.DueDay">Sort: Due day</option>
+                    <option value="@ExpenseSortOption.AmountDesc">Sort: Highest amount</option>
+                    <option value="@ExpenseSortOption.NameAsc">Sort: Name (A–Z)</option>
+                </select>
+            </div>
+        }
+
         @if (_expenseItems.Count > 0)
         {
             <ul class="item-list">
-                @foreach (var item in _expenseItems)
+                @foreach (var item in DisplayedExpenses)
                 {
+                    var overdue = PayItemService.IsOverdue(item, DateTime.Today);
+                    var dueSoon = PayItemService.IsDueSoon(item, DateTime.Today);
+
                     <li class="item-row" @onclick='() => Navigation.NavigateTo($"item/{item.ID}")'>
-                        <span class="item-name">@item.Name</span>
+                        <div class="item-info">
+                            <span class="item-name @(item.IsPaid ? "paid" : "")">@item.Name</span>
+                            <div class="item-badges">
+                                @if (!string.IsNullOrWhiteSpace(item.Category) && item.Category != "General")
+                                {
+                                    <span class="badge">@item.Category</span>
+                                }
+                                @if (item.DueDay.HasValue)
+                                {
+                                    if (overdue)
+                                    {
+                                        <span class="badge overdue">Overdue · @PayItemService.FormatOrdinalDay(item.DueDay.Value)</span>
+                                    }
+                                    else if (dueSoon)
+                                    {
+                                        <span class="badge due-soon">Due @PayItemService.FormatOrdinalDay(item.DueDay.Value)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge">Due @PayItemService.FormatOrdinalDay(item.DueDay.Value)</span>
+                                    }
+                                }
+                            </div>
+                        </div>
                         <div class="item-meta">
                             <button type="button"
                                     class="paid-badge @(item.IsPaid ? "" : "unpaid")"
@@ -158,7 +229,7 @@
                                     <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
                                 </svg>
                             </button>
-                            <span class="item-amount">@item.AmountText</span>
+                            <span class="item-amount">@item.FormatAmount(_currency)</span>
                         </div>
                     </li>
                 }
@@ -185,15 +256,43 @@
     </div>
 }
 
+@if (_showResetPaidConfirm)
+{
+    <div class="modal-backdrop" @onclick="() => _showResetPaidConfirm = false">
+        <div class="modal-sheet" @onclick:stopPropagation="true">
+            <h2 class="modal-title">Mark all expenses unpaid?</h2>
+            <p class="modal-message">This will save a monthly snapshot to History and clear the "Paid" checkmark on all expenses.</p>
+            <div class="modal-actions-row">
+                <button class="btn-secondary" @onclick="() => _showResetPaidConfirm = false">Cancel</button>
+                <button class="btn-primary" @onclick="ConfirmResetPaidAsync">Reset Paid</button>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private List<PayItem> _incomeItems = new();
     private List<PayItem> _expenseItems = new();
     private decimal _incomeTotal;
     private decimal _expenseTotal;
     private decimal _leftToPay;
+    private string _currency = "£";
+    private string _selectedCategory = "All";
+    private ExpenseSortOption _selectedSort = ExpenseSortOption.UnpaidFirst;
     private bool _isLoading = true;
     private bool _showAddSheet;
+    private bool _showResetPaidConfirm;
     private string? _errorMessage;
+    private string? _infoMessage;
+
+    private IEnumerable<string> AvailableExpenseCategories =>
+        _expenseItems
+            .Select(i => string.IsNullOrWhiteSpace(i.Category) ? "General" : i.Category)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase);
+
+    private List<PayItem> DisplayedExpenses =>
+        PayItemService.SortExpenses(_expenseItems, _selectedSort, _selectedCategory);
 
     protected override async Task OnInitializedAsync()
     {
@@ -205,6 +304,7 @@
         try
         {
             _errorMessage = null;
+            _currency = await SettingsService.GetCurrencySymbolAsync();
             _expenseItems = await PayItemService.GetExpenseItemsAsync();
             _incomeItems = await PayItemService.GetIncomeItemsAsync();
 
@@ -212,6 +312,7 @@
             if (didReset)
             {
                 _expenseItems = await PayItemService.GetExpenseItemsAsync();
+                _infoMessage = "Pay day reached — a monthly snapshot was saved and expenses were reset to unpaid.";
             }
 
             RecalculateTotals();
@@ -239,6 +340,17 @@
         await PayItemService.SaveItemAsync(item);
         RecalculateTotals();
     }
+
+    private async Task ConfirmResetPaidAsync()
+    {
+        _showResetPaidConfirm = false;
+        var count = await PayItemService.ResetAllPaidAsync(saveSnapshotFirst: true);
+        _expenseItems = await PayItemService.GetExpenseItemsAsync();
+        RecalculateTotals();
+        _infoMessage = $"Saved monthly snapshot and marked {count} expense(s) as unpaid.";
+    }
+
+    private string Fmt(decimal amount) => PayItemService.FormatMoney(amount, _currency);
 
     private void OpenAddSheet() => _showAddSheet = true;
     private void CloseAddSheet() => _showAddSheet = false;

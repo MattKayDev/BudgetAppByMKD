@@ -8,6 +8,8 @@ public class LocalStorageSettingsService : ISettingsService
 {
     private const string PayDayKey = "budgetapp_payday";
     private const string ClearedPaidKey = "budgetapp_cleared_paid";
+    private const string CurrencyKey = "budgetapp_currency";
+    private const string ThemeKey = "budgetapp_theme";
     private readonly IJSRuntime _jsRuntime;
 
     public LocalStorageSettingsService(IJSRuntime jsRuntime)
@@ -45,9 +47,33 @@ public class LocalStorageSettingsService : ISettingsService
         await _jsRuntime.InvokeVoidAsync("localStorage.setItem", ClearedPaidKey, clearedPaid.ToString());
     }
 
+    public async Task<string> GetCurrencySymbolAsync()
+    {
+        var raw = await _jsRuntime.InvokeAsync<string?>("localStorage.getItem", CurrencyKey);
+        return string.IsNullOrWhiteSpace(raw) ? "£" : raw;
+    }
+
+    public async Task SetCurrencySymbolAsync(string currencySymbol)
+    {
+        await _jsRuntime.InvokeVoidAsync("localStorage.setItem", CurrencyKey, currencySymbol);
+    }
+
+    public async Task<string> GetThemeModeAsync()
+    {
+        var raw = await _jsRuntime.InvokeAsync<string?>("localStorage.getItem", ThemeKey);
+        return string.IsNullOrWhiteSpace(raw) ? "system" : raw;
+    }
+
+    public async Task SetThemeModeAsync(string themeMode)
+    {
+        await _jsRuntime.InvokeVoidAsync("localStorage.setItem", ThemeKey, themeMode);
+    }
+
     public async Task ClearSettingsAsync()
     {
         await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", PayDayKey);
         await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", ClearedPaidKey);
+        await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", CurrencyKey);
+        await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", ThemeKey);
     }
 }

@@ -73,6 +73,17 @@ public class LocalStoragePayItemRepository : IPayItemRepository
         return removed;
     }
 
+    public async Task ReplaceAllAsync(List<PayItem> items)
+    {
+        int nextId = 1;
+        foreach (var item in items)
+        {
+            item.ID = nextId++;
+            item.IsVisible = true;
+        }
+        await PersistAsync(items);
+    }
+
     private async Task PersistAsync(List<PayItem> items)
     {
         var json = JsonSerializer.Serialize(items);

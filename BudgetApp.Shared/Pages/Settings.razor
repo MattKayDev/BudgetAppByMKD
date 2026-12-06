@@ -1,6 +1,8 @@
 @page "/settings"
 @inject ISettingsService SettingsService
+@inject PayItemService PayItemService
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 <header class="top-bar">
     <div class="top-bar-left">
@@ -26,7 +28,34 @@
         <div class="alert-banner @(_isError ? "error" : "success")">@_statusMessage</div>
     }
 
-    <div class="form-card">
+    <!-- Appearance & Currency -->
+    <section class="settings-section">
+        <h2 class="settings-section-title">Preferences</h2>
+
+        <div class="settings-row">
+            <label class="settings-row-label" for="currency-select">Currency</label>
+            <select id="currency-select" class="form-input settings-select" value="@_currency" @onchange="OnCurrencyChangedAsync">
+                @foreach (var curr in PayItemService.SupportedCurrencies)
+                {
+                    <option value="@curr.Symbol">@curr.Label</option>
+                }
+            </select>
+        </div>
+
+        <div class="settings-row">
+            <label class="settings-row-label" for="theme-select">Theme</label>
+            <select id="theme-select" class="form-input settings-select" value="@_themeMode" @onchange="OnThemeChangedAsync">
+                <option value="system">System</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+            </select>
+        </div>
+    </section>
+
+    <!-- Monthly Reset -->
+    <section class="settings-section">
+        <h2 class="settings-section-title">Monthly Paid Reset</h2>
+
         <div class="settings-row">
             <label class="settings-row-label" for="day-of-month">Reset 'Paid' on day of the month</label>
             <input id="day-of-month"
@@ -42,12 +71,59 @@
             <span class="settings-row-label">Date of next reset</span>
             <span class="settings-date-value">@_nextResetDate.ToString("dd/MM/yyyy")</span>
         </div>
-    </div>
+
+        <div class="button-row">
+            <button type="button" class="btn-primary" @onclick="SaveAsync">Save Pay Day</button>
+            <button type="button" class="btn-secondary" @onclick="() => _showResetPaidConfirm = true">Mark All Unpaid Now</button>
+        </div>
+    </section>
+
+    <!-- Backup & Restore -->
+    <section class="settings-section">
+        <h2 class="settings-section-title">Backup &amp; Restore</h2>
+        <p class="modal-message">Export your items, settings, and monthly history to JSON to transfer between devices or back up safely.</p>
+        <div class="button-row">
+            <button type="button" class="btn-primary" @onclick="ExportBackupAsync">Export JSON</button>
+            <label class="btn-secondary file-upload-label">
+                Import JSON
+                <InputFile OnChange="OnBackupFileSelectedAsync" accept=".json,application/json" style="display: none;" />
+            </label>
+        </div>
+    </section>
 
     <div class="settings-footer">
         <button type="button" class="btn-danger" @onclick="() => _clearStep = 1">Clear Settings</button>
     </div>
 </div>
+
+@if (_showResetPaidConfirm)
+{
+    <div class="modal-backdrop" @onclick="() => _showResetPaidConfirm = false">
+        <div class="modal-sheet" @onclick:stopPropagation="true">
+            <h2 class="modal-title">Mark all expenses unpaid?</h2>
+            <p class="modal-message">A snapshot of this month will be saved to History first, then all paid checkmarks will be cleared.</p>
+            <div class="modal-actions-row">
+                <button class="btn-secondary" @onclick="() => _showResetPaidConfirm = false">Cancel</button>
+                <button class="btn-primary" @onclick="ConfirmResetPaidAsync">Mark All Unpaid</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(_pendingImportJson))
+{
+    <div class="modal-backdrop" @onclick="() => _pendingImportJson = null">
+        <div class="modal-sheet" @onclick:stopPropagation="true">
+            <h2 class="modal-title">Import Backup</h2>
+            <p class="modal-message">How would you like to import this backup file?</p>
+            <div class="modal-actions">
+                <button class="btn-primary" @onclick="() => ConfirmImportAsync(replaceExisting: true)">Replace existing data</button>
+                <button class="btn-secondary" @onclick="() => ConfirmImportAsync(replaceExisting: false)">Merge with existing data</button>
+                <button class="btn-secondary" @onclick="() => _pendingImportJson = null">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
 
 @if (_clearStep == 1)
 {
@@ -79,7 +155,11 @@ else if (_clearStep == 2)
 @code {
     private int _dayOfMonth = DateTime.Today.Day;
     private DateTime _nextResetDate = DateTime.Today;
+    private string _currency = "£";
+    private string _themeMode = "system";
     private int _clearStep;
+    private bool _showResetPaidConfirm;
+    private string? _pendingImportJson;
     private string? _statusMessage;
     private bool _isError;
 
@@ -87,6 +167,30 @@ else if (_clearStep == 2)
     {
         _nextResetDate = await SettingsService.GetPayDayAsync(DateTime.Today);
         _dayOfMonth = _nextResetDate.Day;
+        _currency = await SettingsService.GetCurrencySymbolAsync();
+        _themeMode = await SettingsService.GetThemeModeAsync();
+    }
+
+    private async Task OnCurrencyChangedAsync(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            _currency = value;
+            await SettingsService.SetCurrencySymbolAsync(_currency);
+            _isError = false;
+            _statusMessage = $"Currency updated to {_currency.Trim()}.";
+        }
+    }
+
+    private async Task OnThemeChangedAsync(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString() ?? "system";
+        _themeMode = value;
+        await SettingsService.SetThemeModeAsync(_themeMode);
+        await JS.InvokeVoidAsync("budgetApp.applyTheme", _themeMode);
+        _isError = false;
+        _statusMessage = $"Theme set to {_themeMode}.";
     }
 
     private async Task SaveAsync()
@@ -124,12 +228,83 @@ else if (_clearStep == 2)
         _statusMessage = $"'Paid' reset day updated. Next reset: {_nextResetDate:dd/MM/yyyy}.";
     }
 
+    private async Task ConfirmResetPaidAsync()
+    {
+        _showResetPaidConfirm = false;
+        var count = await PayItemService.ResetAllPaidAsync(saveSnapshotFirst: true);
+        _isError = false;
+        _statusMessage = $"Saved monthly snapshot and marked {count} expense(s) as unpaid.";
+    }
+
+    private async Task ExportBackupAsync()
+    {
+        try
+        {
+            var json = await PayItemService.ExportBackupJsonAsync();
+            var filename = $"budgetapp-backup-{DateTime.Today:yyyy-MM-dd}.json";
+            await JS.InvokeVoidAsync("budgetApp.downloadFile", filename, json, "application/json");
+            _isError = false;
+            _statusMessage = $"Exported backup to {filename}.";
+        }
+        catch (Exception ex)
+        {
+            _isError = true;
+            _statusMessage = $"Export failed: {ex.Message}";
+        }
+    }
+
+    private async Task OnBackupFileSelectedAsync(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            var file = e.File;
+            if (file is null) return;
+
+            using var stream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+            using var reader = new StreamReader(stream);
+            _pendingImportJson = await reader.ReadToEndAsync();
+        }
+        catch (Exception ex)
+        {
+            _isError = true;
+            _statusMessage = $"Could not read file: {ex.Message}";
+        }
+    }
+
+    private async Task ConfirmImportAsync(bool replaceExisting)
+    {
+        var json = _pendingImportJson;
+        _pendingImportJson = null;
+        if (string.IsNullOrWhiteSpace(json)) return;
+
+        try
+        {
+            var (itemsCount, snapshotsCount) = await PayItemService.ImportBackupJsonAsync(json, replaceExisting);
+            _currency = await SettingsService.GetCurrencySymbolAsync();
+            _themeMode = await SettingsService.GetThemeModeAsync();
+            _nextResetDate = await SettingsService.GetPayDayAsync(DateTime.Today);
+            _dayOfMonth = _nextResetDate.Day;
+            await JS.InvokeVoidAsync("budgetApp.applyTheme", _themeMode);
+
+            _isError = false;
+            _statusMessage = $"Imported {itemsCount} item(s) and {snapshotsCount} monthly snapshot(s).";
+        }
+        catch (Exception ex)
+        {
+            _isError = true;
+            _statusMessage = $"Import failed: {ex.Message}";
+        }
+    }
+
     private async Task ConfirmClearSettingsAsync()
     {
         _clearStep = 0;
         await SettingsService.ClearSettingsAsync();
         _nextResetDate = DateTime.Today;
         _dayOfMonth = DateTime.Today.Day;
+        _currency = "£";
+        _themeMode = "system";
+        await JS.InvokeVoidAsync("budgetApp.applyTheme", _themeMode);
         _isError = false;
         _statusMessage = "Settings have been cleared.";
     }

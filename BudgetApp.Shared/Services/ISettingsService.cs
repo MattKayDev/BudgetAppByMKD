@@ -6,5 +6,9 @@ public interface ISettingsService
     Task SetPayDayAsync(DateTime payDay);
     Task<bool> GetClearedPaidAsync(bool defaultValue);
     Task SetClearedPaidAsync(bool clearedPaid);
+    Task<string> GetCurrencySymbolAsync();
+    Task SetCurrencySymbolAsync(string currencySymbol);
+    Task<string> GetThemeModeAsync();
+    Task SetThemeModeAsync(string themeMode);
     Task ClearSettingsAsync();
 }

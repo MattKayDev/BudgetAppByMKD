@@ -29,6 +29,9 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Run Unit Tests
+        run: dotnet test BudgetApp.Tests/BudgetApp.Tests.csproj -c Release
+
       - name: Publish Blazor WebAssembly PWA
         run: dotnet publish BudgetApp.Web/BudgetApp.Web.csproj -c Release -o release
 

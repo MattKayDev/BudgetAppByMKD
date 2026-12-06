@@ -26,6 +26,7 @@ public static class MauiProgram
 #endif
 
         builder.Services.AddSingleton<IPayItemRepository, SqlitePayItemRepository>();
+        builder.Services.AddSingleton<ISnapshotRepository, SqliteSnapshotRepository>();
         builder.Services.AddSingleton<ISettingsService, MauiSettingsService>();
         builder.Services.AddSingleton<PayItemService>();
 

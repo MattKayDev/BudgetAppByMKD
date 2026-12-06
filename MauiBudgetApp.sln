@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BudgetApp.Shared", "BudgetA
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BudgetApp.Web", "BudgetApp.Web\BudgetApp.Web.csproj", "{3444A9D2-D8EA-45A8-99B7-282F1A8A723C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BudgetApp.Tests", "BudgetApp.Tests\BudgetApp.Tests.csproj", "{1530A782-C34D-4C47-A632-D00E2D187168}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -57,6 +59,18 @@ Global
 		{3444A9D2-D8EA-45A8-99B7-282F1A8A723C}.Release|x64.Build.0 = Release|Any CPU
 		{3444A9D2-D8EA-45A8-99B7-282F1A8A723C}.Release|x86.ActiveCfg = Release|Any CPU
 		{3444A9D2-D8EA-45A8-99B7-282F1A8A723C}.Release|x86.Build.0 = Release|Any CPU
+		{1530A782-C34D-4C47-A632-D00E2D187168}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1530A782-C34D-4C47-A632-D00E2D187168}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1530A782-C34D-4C47-A632-D00E2D187168}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{1530A782-C34D-4C47-A632-D00E2D187168}.Debug|x64.Build.0 = Debug|Any CPU
+		{1530A782-C34D-4C47-A632-D00E2D187168}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{1530A782-C34D-4C47-A632-D00E2D187168}.Debug|x86.Build.0 = Debug|Any CPU
+		{1530A782-C34D-4C47-A632-D00E2D187168}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1530A782-C34D-4C47-A632-D00E2D187168}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1530A782-C34D-4C47-A632-D00E2D187168}.Release|x64.ActiveCfg = Release|Any CPU
+		{1530A782-C34D-4C47-A632-D00E2D187168}.Release|x64.Build.0 = Release|Any CPU
+		{1530A782-C34D-4C47-A632-D00E2D187168}.Release|x86.ActiveCfg = Release|Any CPU
+		{1530A782-C34D-4C47-A632-D00E2D187168}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

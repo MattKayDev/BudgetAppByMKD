@@ -4,28 +4,34 @@ Budget App By MKD is a simple money income and expense tracker. It's perfect for
 
 Manual entry system allows for precise entries of income/expense so the calculations can be done correctly.
 
-Expenses can be marked off as paid and then automatically reset on the day of the month set in Settings.
-
 ## Live Web App (PWA)
 
 - **GitHub Pages:** https://mattkaydev.github.io/BudgetAppByMKD/
-- Installable as a Progressive Web App (PWA) on mobile and desktop with offline support and local browser storage.
+- Installable as a Progressive Web App (PWA) on mobile and desktop with offline support, install/update prompts, and local browser storage.
 
 ## Features
 
-- Calculates all your income and expenses with a live budget progress bar
-- Shows remaining budget and unpaid expense totals ("Left to pay")
-- Mark off paid expenses directly from the list or item page
-- Automatically resets paid expenses on your configured pay day (Settings)
+- Live budget dashboard with remaining budget progress bar and over-budget warning
+- Income & expense tracking with **categories**, **optional due days** (with Due Soon / Overdue badges), and **sorting & filtering**
+- One-tap paid checkmarks, **manual "Reset paid"** action, and automatic monthly reset on your configured pay day
+- **Monthly History** page with Income vs. Expenses bar chart and automatic pre-reset snapshots
+- **Currency selector** (`£`, `$`, `€`, `zł`, `CA$`, `A$`, `CHF`, `¥`) and **Dark / Light / System theme**
+- **JSON Backup & Restore** (export/import items, settings, and monthly history across PWA & MAUI)
 - Runs both as an offline-capable **PWA** (`BudgetApp.Web`) and as a native **.NET MAUI Blazor Hybrid** app (`MauiBudgetApp`) sharing the same UI and business logic (`BudgetApp.Shared`)
 
 ## Solution Structure
 
 - `BudgetApp.Shared` — .NET 10 Razor Class Library containing shared Blazor pages, components, styles, models, and `PayItemService`
-- `BudgetApp.Web` — .NET 10 Blazor WebAssembly Standalone PWA using browser `localStorage` and an offline service worker, automatically deployed to GitHub Pages via `.github/workflows/deploy-pages.yml`
+- `BudgetApp.Web` — .NET 10 Blazor WebAssembly Standalone PWA using browser `localStorage` and an offline service worker, automatically tested and deployed to GitHub Pages via `.github/workflows/deploy-pages.yml`
 - `MauiBudgetApp` — .NET 10 MAUI Blazor Hybrid app (Android, iOS, Mac Catalyst, Windows) using SQLite (`TodoSQLite.db3`) and MAUI `Preferences`
+- `BudgetApp.Tests` — xUnit test suite covering budget math, pay-day reset clamping, sorting, overdue detection, snapshots, and backup/restore
 
 ## Running Locally
+
+### Tests
+```bash
+dotnet test BudgetApp.Tests/BudgetApp.Tests.csproj
+```
 
 ### Web PWA
 ```bash

@@ -1,7 +1,88 @@
 @inherits LayoutComponentBase
+@inject ISettingsService SettingsService
+@inject IJSRuntime JS
 
 <div class="app-shell">
     <main class="app-main">
+        @if (_updateAvailable)
+        {
+            <div class="pwa-banner update">
+                <span>A new version of Budget App is available.</span>
+                <button type="button" class="pwa-banner-btn" @onclick="ReloadAsync">Reload</button>
+            </div>
+        }
+        else if (_canInstall)
+        {
+            <div class="pwa-banner install">
+                <span>Install Budget App for quick offline access.</span>
+                <div class="pwa-banner-actions">
+                    <button type="button" class="pwa-banner-btn" @onclick="InstallAsync">Install</button>
+                    <button type="button" class="pwa-banner-dismiss" aria-label="Dismiss" @onclick="() => _canInstall = false">&#x2715;</button>
+                </div>
+            </div>
+        }
+        else if (_showIosHint)
+        {
+            <div class="pwa-banner install">
+                <span>Tip: Tap Share &rarr; "Add to Home Screen" to install.</span>
+                <button type="button" class="pwa-banner-dismiss" aria-label="Dismiss" @onclick="DismissIosHintAsync">&#x2715;</button>
+            </div>
+        }
+
         @Body
     </main>
 </div>
+
+@code {
+    private bool _canInstall;
+    private bool _showIosHint;
+    private bool _updateAvailable;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            var theme = await SettingsService.GetThemeModeAsync();
+            await JS.InvokeVoidAsync("budgetApp.applyTheme", theme);
+
+            var status = await JS.InvokeAsync<PwaStatus>("budgetApp.getPwaStatus");
+            _canInstall = status.CanInstall;
+            _showIosHint = status.ShowIosInstallHint;
+            _updateAvailable = status.UpdateAvailable;
+            if (_canInstall || _showIosHint || _updateAvailable)
+            {
+                StateHasChanged();
+            }
+        }
+        catch
+        {
+            // Safe fallback when JS interop isn't ready
+        }
+    }
+
+    private async Task InstallAsync()
+    {
+        await JS.InvokeAsync<bool>("budgetApp.triggerInstall");
+        _canInstall = false;
+    }
+
+    private async Task DismissIosHintAsync()
+    {
+        await JS.InvokeVoidAsync("budgetApp.dismissIosHint");
+        _showIosHint = false;
+    }
+
+    private async Task ReloadAsync()
+    {
+        await JS.InvokeVoidAsync("budgetApp.reloadApp");
+    }
+
+    private sealed class PwaStatus
+    {
+        public bool CanInstall { get; set; }
+        public bool ShowIosInstallHint { get; set; }
+        public bool UpdateAvailable { get; set; }
+    }
+}

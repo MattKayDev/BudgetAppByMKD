@@ -1,6 +1,7 @@
 @page "/item/new/{ItemType}"
 @page "/item/{Id:int}"
 @inject PayItemService PayItemService
+@inject ISettingsService SettingsService
 @inject NavigationManager Navigation
 
 <header class="top-bar">
@@ -41,7 +42,7 @@
         <div class="form-group">
             <label class="form-label" for="item-amount">Amount</label>
             <div class="input-prefix-wrap">
-                <span class="input-prefix">£</span>
+                <span class="input-prefix">@_currency</span>
                 <input id="item-amount"
                        class="form-input"
                        type="number"
@@ -53,8 +54,30 @@
             </div>
         </div>
 
+        <div class="form-group">
+            <label class="form-label" for="item-category">Category</label>
+            <select id="item-category" class="form-input" @bind="_item.Category">
+                @foreach (var cat in Categories)
+                {
+                    <option value="@cat">@cat</option>
+                }
+            </select>
+        </div>
+
         @if (_item.IsExpense)
         {
+            <div class="form-group">
+                <label class="form-label" for="item-due-day">Due day of month (optional, 1–31)</label>
+                <input id="item-due-day"
+                       class="form-input"
+                       type="number"
+                       inputmode="numeric"
+                       min="1"
+                       max="31"
+                       placeholder="e.g. 15"
+                       @bind="_item.DueDay" />
+            </div>
+
             <div class="toggle-row">
                 <label class="toggle-label" for="item-paid">Has it been paid yet?</label>
                 <label class="switch">
@@ -99,9 +122,13 @@
     [Parameter] public string? ItemType { get; set; }
 
     private PayItem _item = new(isExpense: true);
+    private string _currency = "£";
     private bool _isExisting;
     private bool _showDeleteConfirm;
     private string? _errorMessage;
+
+    private IReadOnlyList<string> Categories =>
+        _item.IsIncome ? PayItem.IncomeCategories : PayItem.ExpenseCategories;
 
     private string PageTitle => !string.IsNullOrWhiteSpace(_item.Name)
         ? _item.Name
@@ -110,6 +137,7 @@
     protected override async Task OnParametersSetAsync()
     {
         _errorMessage = null;
+        _currency = await SettingsService.GetCurrencySymbolAsync();
 
         if (Id.HasValue)
         {
@@ -124,7 +152,11 @@
                     IsIncome = existing.IsIncome,
                     IsExpense = existing.IsExpense,
                     IsPaid = existing.IsPaid,
-                    IsVisible = existing.IsVisible
+                    IsVisible = existing.IsVisible,
+                    Category = string.IsNullOrWhiteSpace(existing.Category)
+                        ? (existing.IsIncome ? "Salary" : "General")
+                        : existing.Category,
+                    DueDay = existing.DueDay
                 };
                 _isExisting = true;
             }
@@ -152,6 +184,12 @@
         if (_item.Amount < 0)
         {
             _errorMessage = "Amount cannot be negative.";
+            return;
+        }
+
+        if (_item.DueDay is < 1 or > 31)
+        {
+            _errorMessage = "Due day must be between 1 and 31 (or leave blank).";
             return;
         }
 

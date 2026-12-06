@@ -15,6 +15,8 @@ internal class PayItemEntity
     public bool IsExpense { get; set; }
     public bool IsPaid { get; set; }
     public bool IsVisible { get; set; }
+    public string Category { get; set; } = "General";
+    public int? DueDay { get; set; }
 
     public PayItem ToModel() => new()
     {
@@ -24,7 +26,9 @@ internal class PayItemEntity
         IsIncome = IsIncome,
         IsExpense = IsExpense,
         IsPaid = IsPaid,
-        IsVisible = IsVisible
+        IsVisible = IsVisible,
+        Category = string.IsNullOrWhiteSpace(Category) ? (IsIncome ? "Salary" : "General") : Category,
+        DueDay = DueDay
     };
 
     public static PayItemEntity FromModel(PayItem item) => new()
@@ -35,7 +39,9 @@ internal class PayItemEntity
         IsIncome = item.IsIncome,
         IsExpense = item.IsExpense,
         IsPaid = item.IsPaid,
-        IsVisible = item.IsVisible
+        IsVisible = item.IsVisible,
+        Category = string.IsNullOrWhiteSpace(item.Category) ? (item.IsIncome ? "Salary" : "General") : item.Category,
+        DueDay = item.DueDay
     };
 }
 
@@ -101,5 +107,19 @@ public class SqlitePayItemRepository : IPayItemRepository
     {
         var db = await GetDatabaseAsync();
         return await db.DeleteAsync(PayItemEntity.FromModel(item));
+    }
+
+    public async Task ReplaceAllAsync(List<PayItem> items)
+    {
+        var db = await GetDatabaseAsync();
+        await db.DeleteAllAsync<PayItemEntity>();
+        foreach (var item in items)
+        {
+            item.ID = 0;
+            item.IsVisible = true;
+            var entity = PayItemEntity.FromModel(item);
+            await db.InsertAsync(entity);
+            item.ID = entity.ID;
+        }
     }
 }

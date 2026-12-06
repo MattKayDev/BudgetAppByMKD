@@ -1,0 +1,119 @@
+@page "/history"
+@inject PayItemService PayItemService
+@inject ISettingsService SettingsService
+@inject NavigationManager Navigation
+
+<header class="top-bar">
+    <div class="top-bar-left">
+        <button class="icon-btn" title="Back" aria-label="Back" @onclick='() => Navigation.NavigateTo("")'>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+            </svg>
+        </button>
+        <h1 class="top-bar-title">Monthly History</h1>
+    </div>
+    <div class="top-bar-actions">
+        <button class="icon-btn" title="Save Current Month Snapshot" aria-label="Save Snapshot" @onclick="SaveSnapshotNowAsync">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+            </svg>
+        </button>
+    </div>
+</header>
+
+<div class="page-content">
+    @if (!string.IsNullOrEmpty(_statusMessage))
+    {
+        <div class="alert-banner success">@_statusMessage</div>
+    }
+
+    @if (_snapshots.Count == 0)
+    {
+        <div class="dashboard-card empty-state">
+            <p>No monthly snapshots saved yet. Snapshots are automatically recorded whenever paid expenses reset, or you can save one manually now.</p>
+            <button type="button" class="btn-primary" @onclick="SaveSnapshotNowAsync">Save This Month's Snapshot</button>
+        </div>
+    }
+    else
+    {
+        var chartItems = _snapshots.OrderBy(s => s.MonthKey).TakeLast(12).ToList();
+        var maxVal = Math.Max(1m, chartItems.Max(s => Math.Max(s.TotalIncome, s.TotalExpenses)));
+
+        <div class="dashboard-card">
+            <div class="history-chart">
+                @foreach (var snap in chartItems)
+                {
+                    var incPct = Math.Clamp((double)(snap.TotalIncome / maxVal) * 100.0, 3.0, 100.0);
+                    var expPct = Math.Clamp((double)(snap.TotalExpenses / maxVal) * 100.0, 3.0, 100.0);
+
+                    <div class="chart-col">
+                        <div class="chart-bars">
+                            <div class="chart-bar income"
+                                 title="Income: @Fmt(snap.TotalIncome)"
+                                 style="height: @(incPct.ToString("F0", System.Globalization.CultureInfo.InvariantCulture))%;"></div>
+                            <div class="chart-bar expense"
+                                 title="Expenses: @Fmt(snap.TotalExpenses)"
+                                 style="height: @(expPct.ToString("F0", System.Globalization.CultureInfo.InvariantCulture))%;"></div>
+                        </div>
+                        <span class="chart-label">@snap.Label</span>
+                    </div>
+                }
+            </div>
+            <div class="chart-legend">
+                <span><span class="legend-dot income"></span>Income</span>
+                <span><span class="legend-dot expense"></span>Expenses</span>
+            </div>
+        </div>
+
+        @foreach (var snap in _snapshots.OrderByDescending(s => s.MonthKey))
+        {
+            <div class="snapshot-card">
+                <div class="snapshot-header">
+                    <span class="snapshot-month">@snap.Label</span>
+                    <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 0.78rem;" @onclick="() => DeleteSnapshotAsync(snap.ID)">Delete</button>
+                </div>
+                <div class="snapshot-stats">
+                    <div class="snapshot-stat">
+                        <span class="snapshot-stat-label">Income</span>
+                        <span class="snapshot-stat-value">@Fmt(snap.TotalIncome)</span>
+                    </div>
+                    <div class="snapshot-stat">
+                        <span class="snapshot-stat-label">Expenses</span>
+                        <span class="snapshot-stat-value">@Fmt(snap.TotalExpenses)</span>
+                    </div>
+                    <div class="snapshot-stat">
+                        <span class="snapshot-stat-label">Leftover</span>
+                        <span class="snapshot-stat-value @(snap.Leftover >= 0 ? "positive" : "negative")">@Fmt(snap.Leftover)</span>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<BudgetSnapshot> _snapshots = new();
+    private string _currency = "£";
+    private string? _statusMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _currency = await SettingsService.GetCurrencySymbolAsync();
+        _snapshots = await PayItemService.GetSnapshotsAsync();
+    }
+
+    private async Task SaveSnapshotNowAsync()
+    {
+        var snap = await PayItemService.SaveCurrentMonthSnapshotAsync();
+        _snapshots = await PayItemService.GetSnapshotsAsync();
+        _statusMessage = $"Saved snapshot for {snap.Label}.";
+    }
+
+    private async Task DeleteSnapshotAsync(int id)
+    {
+        await PayItemService.DeleteSnapshotAsync(id);
+        _snapshots = await PayItemService.GetSnapshotsAsync();
+    }
+
+    private string Fmt(decimal amount) => PayItemService.FormatMoney(amount, _currency);
+}

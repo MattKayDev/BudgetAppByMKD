@@ -687,11 +687,25 @@ html, body {
     fill: currentColor;
 }
 
-.info-note {
+.form-footer {
     margin-top: auto;
     padding-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.btn-full {
+    width: 100%;
+    padding: 13px 20px;
+    font-size: 1rem;
+}
+
+.info-note {
+    margin: 0;
     font-size: 0.84rem;
     color: var(--text-secondary);
+    text-align: center;
 }
 
 /* Settings Sections */

@@ -254,6 +254,7 @@ public class PayItemService
             ExportedAt = DateTime.UtcNow,
             CurrencySymbol = await _settings.GetCurrencySymbolAsync(),
             ThemeMode = await _settings.GetThemeModeAsync(),
+            GroupExpensesByCategory = await _settings.GetGroupExpensesByCategoryAsync(),
             PayDay = await _settings.GetPayDayAsync(DateTime.Today),
             Items = await _repository.GetItemsAsync(),
             Snapshots = await _snapshots.GetSnapshotsAsync()
@@ -307,6 +308,8 @@ public class PayItemService
 
         if (!string.IsNullOrWhiteSpace(backup.ThemeMode))
             await _settings.SetThemeModeAsync(backup.ThemeMode);
+
+        await _settings.SetGroupExpensesByCategoryAsync(backup.GroupExpensesByCategory);
 
         if (backup.PayDay.HasValue)
             await _settings.SetPayDayAsync(backup.PayDay.Value);

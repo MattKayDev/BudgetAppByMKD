@@ -122,6 +122,7 @@ public class PayItemServiceTests
         var (sourceService, _, sourceSettings, _) = CreateSut();
         await sourceSettings.SetCurrencySymbolAsync("$");
         await sourceSettings.SetThemeModeAsync("dark");
+        await sourceSettings.SetGroupExpensesByCategoryAsync(false);
         await sourceSettings.SetPayDayAsync(new DateTime(2026, 12, 25));
         await sourceService.SaveItemAsync(new PayItem(isExpense: false) { Name = "Paycheck", Amount = 4000m, Category = "Salary" });
         await sourceService.SaveItemAsync(new PayItem(isExpense: true) { Name = "Mortgage", Amount = 1500m, Category = "Housing", DueDay = 1, IsPaid = true });
@@ -136,6 +137,7 @@ public class PayItemServiceTests
         Assert.Equal(1, snapshotsImported);
         Assert.Equal("$", await targetSettings.GetCurrencySymbolAsync());
         Assert.Equal("dark", await targetSettings.GetThemeModeAsync());
+        Assert.False(await targetSettings.GetGroupExpensesByCategoryAsync());
         Assert.Equal(25, (await targetSettings.GetPayDayAsync(DateTime.Today)).Day);
         Assert.Single(await targetSnapshots.GetSnapshotsAsync());
     }
@@ -237,6 +239,7 @@ public class PayItemServiceTests
         private bool? _clearedPaid;
         private string _currency = "£";
         private string _theme = "system";
+        private bool _groupByCategory = true;
 
         public Task<DateTime> GetPayDayAsync(DateTime defaultValue) => Task.FromResult(_payDay ?? defaultValue);
         public Task SetPayDayAsync(DateTime payDay) { _payDay = payDay.Date; return Task.CompletedTask; }
@@ -246,6 +249,8 @@ public class PayItemServiceTests
         public Task SetCurrencySymbolAsync(string currencySymbol) { _currency = currencySymbol; return Task.CompletedTask; }
         public Task<string> GetThemeModeAsync() => Task.FromResult(_theme);
         public Task SetThemeModeAsync(string themeMode) { _theme = themeMode; return Task.CompletedTask; }
-        public Task ClearSettingsAsync() { _payDay = null; _clearedPaid = null; _currency = "£"; _theme = "system"; return Task.CompletedTask; }
+        public Task<bool> GetGroupExpensesByCategoryAsync() => Task.FromResult(_groupByCategory);
+        public Task SetGroupExpensesByCategoryAsync(bool groupByCategory) { _groupByCategory = groupByCategory; return Task.CompletedTask; }
+        public Task ClearSettingsAsync() { _payDay = null; _clearedPaid = null; _currency = "£"; _theme = "system"; _groupByCategory = true; return Task.CompletedTask; }
     }
 }

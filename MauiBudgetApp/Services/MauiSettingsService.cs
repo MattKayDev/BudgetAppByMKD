@@ -8,6 +8,7 @@ public class MauiSettingsService : ISettingsService
     private const string ClearedPaidKey = "ClearedPaid";
     private const string CurrencyKey = "CurrencySymbol";
     private const string ThemeKey = "ThemeMode";
+    private const string GroupByCategoryKey = "GroupExpensesByCategory";
 
     public Task<DateTime> GetPayDayAsync(DateTime defaultValue)
     {
@@ -58,6 +59,17 @@ public class MauiSettingsService : ISettingsService
     public Task SetThemeModeAsync(string themeMode)
     {
         Preferences.Default.Set(ThemeKey, themeMode);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> GetGroupExpensesByCategoryAsync()
+    {
+        return Task.FromResult(Preferences.Default.Get(GroupByCategoryKey, true));
+    }
+
+    public Task SetGroupExpensesByCategoryAsync(bool groupByCategory)
+    {
+        Preferences.Default.Set(GroupByCategoryKey, groupByCategory);
         return Task.CompletedTask;
     }
 

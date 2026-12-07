@@ -10,5 +10,7 @@ public interface ISettingsService
     Task SetCurrencySymbolAsync(string currencySymbol);
     Task<string> GetThemeModeAsync();
     Task SetThemeModeAsync(string themeMode);
+    Task<bool> GetGroupExpensesByCategoryAsync();
+    Task SetGroupExpensesByCategoryAsync(bool groupByCategory);
     Task ClearSettingsAsync();
 }

@@ -10,6 +10,7 @@ public class LocalStorageSettingsService : ISettingsService
     private const string ClearedPaidKey = "budgetapp_cleared_paid";
     private const string CurrencyKey = "budgetapp_currency";
     private const string ThemeKey = "budgetapp_theme";
+    private const string GroupByCategoryKey = "budgetapp_group_by_category";
     private readonly IJSRuntime _jsRuntime;
 
     public LocalStorageSettingsService(IJSRuntime jsRuntime)
@@ -69,11 +70,26 @@ public class LocalStorageSettingsService : ISettingsService
         await _jsRuntime.InvokeVoidAsync("localStorage.setItem", ThemeKey, themeMode);
     }
 
+    public async Task<bool> GetGroupExpensesByCategoryAsync()
+    {
+        var raw = await _jsRuntime.InvokeAsync<string?>("localStorage.getItem", GroupByCategoryKey);
+        if (bool.TryParse(raw, out var parsed))
+            return parsed;
+
+        return true;
+    }
+
+    public async Task SetGroupExpensesByCategoryAsync(bool groupByCategory)
+    {
+        await _jsRuntime.InvokeVoidAsync("localStorage.setItem", GroupByCategoryKey, groupByCategory.ToString());
+    }
+
     public async Task ClearSettingsAsync()
     {
         await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", PayDayKey);
         await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", ClearedPaidKey);
         await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", CurrencyKey);
         await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", ThemeKey);
+        await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", GroupByCategoryKey);
     }
 }

@@ -50,6 +50,14 @@
                 <option value="dark">Dark</option>
             </select>
         </div>
+
+        <div class="settings-row">
+            <label class="settings-row-label" for="group-categories-toggle">Group expenses by category</label>
+            <label class="switch">
+                <input id="group-categories-toggle" type="checkbox" checked="@_groupByCategory" @onchange="OnGroupByCategoryChangedAsync" />
+                <span class="slider"></span>
+            </label>
+        </div>
     </section>
 
     <!-- Monthly Reset -->
@@ -157,6 +165,7 @@ else if (_clearStep == 2)
     private DateTime _nextResetDate = DateTime.Today;
     private string _currency = "£";
     private string _themeMode = "system";
+    private bool _groupByCategory = true;
     private int _clearStep;
     private bool _showResetPaidConfirm;
     private string? _pendingImportJson;
@@ -169,6 +178,7 @@ else if (_clearStep == 2)
         _dayOfMonth = _nextResetDate.Day;
         _currency = await SettingsService.GetCurrencySymbolAsync();
         _themeMode = await SettingsService.GetThemeModeAsync();
+        _groupByCategory = await SettingsService.GetGroupExpensesByCategoryAsync();
     }
 
     private async Task OnCurrencyChangedAsync(ChangeEventArgs e)
@@ -191,6 +201,16 @@ else if (_clearStep == 2)
         await JS.InvokeVoidAsync("budgetApp.applyTheme", _themeMode);
         _isError = false;
         _statusMessage = $"Theme set to {_themeMode}.";
+    }
+
+    private async Task OnGroupByCategoryChangedAsync(ChangeEventArgs e)
+    {
+        _groupByCategory = e.Value is bool b && b;
+        await SettingsService.SetGroupExpensesByCategoryAsync(_groupByCategory);
+        _isError = false;
+        _statusMessage = _groupByCategory
+            ? "Expenses will be grouped by category."
+            : "Expenses will be shown as a flat list.";
     }
 
     private async Task SaveAsync()
@@ -282,6 +302,7 @@ else if (_clearStep == 2)
             var (itemsCount, snapshotsCount) = await PayItemService.ImportBackupJsonAsync(json, replaceExisting);
             _currency = await SettingsService.GetCurrencySymbolAsync();
             _themeMode = await SettingsService.GetThemeModeAsync();
+            _groupByCategory = await SettingsService.GetGroupExpensesByCategoryAsync();
             _nextResetDate = await SettingsService.GetPayDayAsync(DateTime.Today);
             _dayOfMonth = _nextResetDate.Day;
             await JS.InvokeVoidAsync("budgetApp.applyTheme", _themeMode);
@@ -304,6 +325,7 @@ else if (_clearStep == 2)
         _dayOfMonth = DateTime.Today.Day;
         _currency = "£";
         _themeMode = "system";
+        _groupByCategory = true;
         await JS.InvokeVoidAsync("budgetApp.applyTheme", _themeMode);
         _isError = false;
         _statusMessage = "Settings have been cleared.";

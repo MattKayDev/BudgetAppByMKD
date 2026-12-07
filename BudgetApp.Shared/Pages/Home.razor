@@ -146,13 +146,7 @@
     <!-- Expense Section -->
     <section class="section-block">
         <div class="section-header">
-            <div class="section-title-group">
-                <span class="section-title">Expense</span>
-                @if (_expenseItems.Any(i => i.IsPaid))
-                {
-                    <button type="button" class="section-action-pill" @onclick="() => _showResetPaidConfirm = true">Reset paid</button>
-                }
-            </div>
+            <span class="section-title">Expense</span>
             @if (_expenseItems.Count > 0)
             {
                 <div class="section-totals">
@@ -165,75 +159,67 @@
             }
         </div>
 
-        @if (_expenseItems.Count > 1)
-        {
-            <div class="list-controls">
-                <select class="control-select" aria-label="Filter by category" @bind="_selectedCategory">
-                    <option value="All">All categories</option>
-                    @foreach (var cat in AvailableExpenseCategories)
-                    {
-                        <option value="@cat">@cat</option>
-                    }
-                </select>
-
-                <select class="control-select" aria-label="Sort expenses" @bind="_selectedSort">
-                    <option value="@ExpenseSortOption.UnpaidFirst">Sort: Unpaid first</option>
-                    <option value="@ExpenseSortOption.DueDay">Sort: Due day</option>
-                    <option value="@ExpenseSortOption.AmountDesc">Sort: Highest amount</option>
-                    <option value="@ExpenseSortOption.NameAsc">Sort: Name (A–Z)</option>
-                </select>
-            </div>
-        }
-
         @if (_expenseItems.Count > 0)
         {
-            <ul class="item-list">
-                @foreach (var item in DisplayedExpenses)
-                {
-                    var overdue = PayItemService.IsOverdue(item, DateTime.Today);
-                    var dueSoon = PayItemService.IsDueSoon(item, DateTime.Today);
+            <div class="list-controls">
+                <button type="button"
+                        class="control-toggle @(_groupByCategory ? "active" : "")"
+                        @onclick="ToggleGroupByCategoryAsync"
+                        aria-pressed="@_groupByCategory">
+                    @(_groupByCategory ? "Grouped by category" : "Flat list")
+                </button>
 
-                    <li class="item-row" @onclick='() => Navigation.NavigateTo($"item/{item.ID}")'>
-                        <div class="item-info">
-                            <span class="item-name @(item.IsPaid ? "paid" : "")">@item.Name</span>
-                            <div class="item-badges">
-                                @if (!string.IsNullOrWhiteSpace(item.Category) && item.Category != "General")
-                                {
-                                    <span class="badge">@item.Category</span>
-                                }
-                                @if (item.DueDay.HasValue)
-                                {
-                                    if (overdue)
-                                    {
-                                        <span class="badge overdue">Overdue · @PayItemService.FormatOrdinalDay(item.DueDay.Value)</span>
-                                    }
-                                    else if (dueSoon)
-                                    {
-                                        <span class="badge due-soon">Due @PayItemService.FormatOrdinalDay(item.DueDay.Value)</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge">Due @PayItemService.FormatOrdinalDay(item.DueDay.Value)</span>
-                                    }
-                                }
-                            </div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    @if (AvailableExpenseCategories.Count() > 1)
+                    {
+                        <select class="control-select" aria-label="Filter by category" @bind="_selectedCategory">
+                            <option value="All">All categories</option>
+                            @foreach (var cat in AvailableExpenseCategories)
+                            {
+                                <option value="@cat">@cat</option>
+                            }
+                        </select>
+                    }
+
+                    @if (_expenseItems.Count > 1)
+                    {
+                        <select class="control-select" aria-label="Sort expenses" @bind="_selectedSort">
+                            <option value="@ExpenseSortOption.UnpaidFirst">Sort: Unpaid first</option>
+                            <option value="@ExpenseSortOption.DueDay">Sort: Due day</option>
+                            <option value="@ExpenseSortOption.AmountDesc">Sort: Highest amount</option>
+                            <option value="@ExpenseSortOption.NameAsc">Sort: Name (A–Z)</option>
+                        </select>
+                    }
+                </div>
+            </div>
+
+            @if (_groupByCategory)
+            {
+                @foreach (var group in GroupedExpenses)
+                {
+                    <div class="category-group">
+                        <div class="category-group-header">
+                            <span>@group.Key</span>
+                            <span class="category-group-total">@Fmt(group.Sum(i => i.Amount))</span>
                         </div>
-                        <div class="item-meta">
-                            <button type="button"
-                                    class="paid-badge @(item.IsPaid ? "" : "unpaid")"
-                                    title="@(item.IsPaid ? "Marked as paid" : "Mark as paid")"
-                                    aria-label="@(item.IsPaid ? $"Unmark {item.Name} as paid" : $"Mark {item.Name} as paid")"
-                                    @onclick="() => TogglePaidAsync(item)"
-                                    @onclick:stopPropagation="true">
-                                <svg viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
-                                </svg>
-                            </button>
-                            <span class="item-amount">@item.FormatAmount(_currency)</span>
-                        </div>
-                    </li>
+                        <ul class="item-list">
+                            @foreach (var item in group)
+                            {
+                                @RenderExpenseRow(item, showCategoryBadge: false)
+                            }
+                        </ul>
+                    </div>
                 }
-            </ul>
+            }
+            else
+            {
+                <ul class="item-list">
+                    @foreach (var item in DisplayedExpenses)
+                    {
+                        @RenderExpenseRow(item, showCategoryBadge: true)
+                    }
+                </ul>
+            }
         }
         else if (!_isLoading)
         {
@@ -256,20 +242,6 @@
     </div>
 }
 
-@if (_showResetPaidConfirm)
-{
-    <div class="modal-backdrop" @onclick="() => _showResetPaidConfirm = false">
-        <div class="modal-sheet" @onclick:stopPropagation="true">
-            <h2 class="modal-title">Mark all expenses unpaid?</h2>
-            <p class="modal-message">This will save a monthly snapshot to History and clear the "Paid" checkmark on all expenses.</p>
-            <div class="modal-actions-row">
-                <button class="btn-secondary" @onclick="() => _showResetPaidConfirm = false">Cancel</button>
-                <button class="btn-primary" @onclick="ConfirmResetPaidAsync">Reset Paid</button>
-            </div>
-        </div>
-    </div>
-}
-
 @code {
     private List<PayItem> _incomeItems = new();
     private List<PayItem> _expenseItems = new();
@@ -279,9 +251,9 @@
     private string _currency = "£";
     private string _selectedCategory = "All";
     private ExpenseSortOption _selectedSort = ExpenseSortOption.UnpaidFirst;
+    private bool _groupByCategory = true;
     private bool _isLoading = true;
     private bool _showAddSheet;
-    private bool _showResetPaidConfirm;
     private string? _errorMessage;
     private string? _infoMessage;
 
@@ -294,6 +266,60 @@
     private List<PayItem> DisplayedExpenses =>
         PayItemService.SortExpenses(_expenseItems, _selectedSort, _selectedCategory);
 
+    private IEnumerable<IGrouping<string, PayItem>> GroupedExpenses =>
+        DisplayedExpenses
+            .GroupBy(i => string.IsNullOrWhiteSpace(i.Category) ? "General" : i.Category, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
+
+    private RenderFragment RenderExpenseRow(PayItem item, bool showCategoryBadge) => __builder =>
+    {
+        var overdue = PayItemService.IsOverdue(item, DateTime.Today);
+        var dueSoon = PayItemService.IsDueSoon(item, DateTime.Today);
+
+        <li class="item-row" @onclick='() => Navigation.NavigateTo($"item/{item.ID}")'>
+            <div class="item-info">
+                <span class="item-name @(item.IsPaid ? "paid" : "")">@item.Name</span>
+                @if ((showCategoryBadge && !string.IsNullOrWhiteSpace(item.Category) && item.Category != "General") || item.DueDay.HasValue)
+                {
+                    <div class="item-badges">
+                        @if (showCategoryBadge && !string.IsNullOrWhiteSpace(item.Category) && item.Category != "General")
+                        {
+                            <span class="badge">@item.Category</span>
+                        }
+                        @if (item.DueDay.HasValue)
+                        {
+                            if (overdue)
+                            {
+                                <span class="badge overdue">Overdue · @PayItemService.FormatOrdinalDay(item.DueDay.Value)</span>
+                            }
+                            else if (dueSoon)
+                            {
+                                <span class="badge due-soon">Due @PayItemService.FormatOrdinalDay(item.DueDay.Value)</span>
+                            }
+                            else
+                            {
+                                <span class="badge">Due @PayItemService.FormatOrdinalDay(item.DueDay.Value)</span>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+            <div class="item-meta">
+                <button type="button"
+                        class="paid-badge @(item.IsPaid ? "" : "unpaid")"
+                        title="@(item.IsPaid ? "Marked as paid" : "Mark as paid")"
+                        aria-label="@(item.IsPaid ? $"Unmark {item.Name} as paid" : $"Mark {item.Name} as paid")"
+                        @onclick="() => TogglePaidAsync(item)"
+                        @onclick:stopPropagation="true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+                    </svg>
+                </button>
+                <span class="item-amount">@item.FormatAmount(_currency)</span>
+            </div>
+        </li>
+    };
+
     protected override async Task OnInitializedAsync()
     {
         await LoadDataAsync();
@@ -305,6 +331,7 @@
         {
             _errorMessage = null;
             _currency = await SettingsService.GetCurrencySymbolAsync();
+            _groupByCategory = await SettingsService.GetGroupExpensesByCategoryAsync();
             _expenseItems = await PayItemService.GetExpenseItemsAsync();
             _incomeItems = await PayItemService.GetIncomeItemsAsync();
 
@@ -327,6 +354,12 @@
         }
     }
 
+    private async Task ToggleGroupByCategoryAsync()
+    {
+        _groupByCategory = !_groupByCategory;
+        await SettingsService.SetGroupExpensesByCategoryAsync(_groupByCategory);
+    }
+
     private void RecalculateTotals()
     {
         _incomeTotal = PayItemService.GetTotalFor(_incomeItems);
@@ -339,15 +372,6 @@
         item.IsPaid = !item.IsPaid;
         await PayItemService.SaveItemAsync(item);
         RecalculateTotals();
-    }
-
-    private async Task ConfirmResetPaidAsync()
-    {
-        _showResetPaidConfirm = false;
-        var count = await PayItemService.ResetAllPaidAsync(saveSnapshotFirst: true);
-        _expenseItems = await PayItemService.GetExpenseItemsAsync();
-        RecalculateTotals();
-        _infoMessage = $"Saved monthly snapshot and marked {count} expense(s) as unpaid.";
     }
 
     private string Fmt(decimal amount) => PayItemService.FormatMoney(amount, _currency);
